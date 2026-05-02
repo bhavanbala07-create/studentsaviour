@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Exam Compression System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: Arial; max-width: 720px; margin: auto; padding: 15px; }
+    textarea, select { width: 100%; padding: 10px; margin-top: 10px; }
+    button { width: 100%; padding: 10px; margin-top: 8px; }
+    .row { display: flex; gap: 5px; }
+    .row button { flex: 1; }
+    .output { margin-top: 15px; border: 1px solid #ccc; padding: 10px; }
+    .q { margin-bottom: 15px; }
+    .high { color: red; }
+    .medium { color: orange; }
+    .low { color: green; }
+    .small { font-size: 12px; color: gray; }
+  </style>
+</head>
+<body>
+
+<h2>Last Minute Exam System</h2>
+
+<textarea id="input" placeholder="Paste syllabus or notes..."></textarea>
+
+<select id="mode">
+  <option value="normal">Normal</option>
+  <option value="2hr">2 Hour Mode</option>
+  <option value="1day">1 Day Mode</option>
+</select>
+
+<select id="subject">
+  <option value="general">General</option>
+  <option value="theory">Theory</option>
+  <option value="technical">Technical</option>
+</select>
+
+<button onclick="generate()">Generate</button>
+
+<div class="row">
+  <button onclick="nextSet()">Next</button>
+  <button onclick="shorten()">Short</button>
+</div>
+
+<div class="row">
+  <button onclick="saveData()">Save</button>
+  <button onclick="loadData()">Load</button>
+</div>
+
+<div class="row">
+  <button onclick="copyOutput()">Copy</button>
+  <button onclick="download()">Download</button>
+</div>
+
+<div class="small" id="usage"></div>
+
+<div id="output"></div>
+
+<script>
+
+let topicsGlobal = [];
+let lastIndex = 0;
+
+// keyword priority scoring (deterministic)
+function scoreTopic(t) {
+  let high = ["definition","process","architecture","algorithm","normalization","diagram"];
+  let medium = ["types","advantages","applications","components"];
+  
+  t = t.toLowerCase();
+
+  for (let k of high) if (t.includes(k)) return 3;
+  for (let k of medium) if (t.includes(k)) return 2;
+  return 1;
+}
+
+function cleanInput(text) {
+  return text.replace(/\n/g,",")
+    .split(",")
+    .map(t => t.trim())
+    .filter(t => t.length > 0);
+}
+
+function generate() {
+  let input = document.getElementById("input").value;
+  let mode = document.getElementById("mode").value;
+
+  let topics = cleanInput(input);
+  if (topics.length === 0) return;
+
+  topics.sort((a,b) => scoreTopic(b) - scoreTopic(a));
+
+  topicsGlobal = topics;
+  lastIndex = 0;
+
+  render(mode);
+  trackUsage();
+}
+
+function render(mode) {
+  let count = 5;
+  if (mode === "2hr") count = 3;
+  if (mode === "1day") count = 4;
+
+  let selected = topicsGlobal.slice(lastIndex, lastIndex + count);
+  if (selected.length === 0) {
+    lastIndex = 0;
+    selected = topicsGlobal.slice(0, count);
+  }
+
+  lastIndex += count;
+
+  let subject = document.getElementById("subject").value;
+
+  let html = "<div class='output'>";
+
+  selected.forEach((t,i)=>{
+    let priority = scoreTopic(t);
+    let cls = priority===3?"high":priority===2?"medium":"low";
+    let txt = priority===3?"HIGH":priority===2?"MEDIUM":"LOW";
+
+    html += `
+    <div class="q">
+      <b>Q${i+1}: Explain ${t}</b><br>
+      Priority: <span class="${cls}">${txt}</span><br>
+      Answer: <span class="ans">${answer(t,subject)}</span><br>
+      Reason: Core exam topic
+    </div>`;
+  });
+
+  html += "</div>";
+  document.getElementById("output").innerHTML = html;
+}
+
+function answer(t,subject){
+  if(subject==="technical"){
+    return t+" involves steps, structure and working. Focus on definition, diagram and example.";
+  }
+  if(subject==="theory"){
+    return t+" explains concept and meaning. Focus on definition and explanation with examples.";
+  }
+  return t+" is important. Understand definition, process and example.";
+}
+
+function nextSet(){
+  render(document.getElementById("mode").value);
+}
+
+function shorten(){
+  document.querySelectorAll(".ans").forEach(a=>{
+    a.innerText = a.innerText.split(".")[0]+".";
+  });
+}
+
+function saveData(){
+  localStorage.setItem("examData", document.getElementById("input").value);
+}
+
+function loadData(){
+  document.getElementById("input").value = localStorage.getItem("examData") || "";
+}
+
+function copyOutput(){
+  navigator.clipboard.writeText(document.getElementById("output").innerText);
+}
+
+function download(){
+  let text = document.getElementById("output").innerText;
+  let blob = new Blob([text], {type: "text/plain"});
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "exam.txt";
+  a.click();
+}
+
+function trackUsage(){
+  let u = localStorage.getItem("usage") || 0;
+  u++;
+  localStorage.setItem("usage", u);
+  document.getElementById("usage").innerText = "Uses: "+u;
+}
+
+loadData();
+trackUsage();
+
+</script>
+
+</body>
+</html>
